@@ -1,4 +1,4 @@
-import sys
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -6,10 +6,18 @@ import pytest
 from deltalake import DeltaTable
 
 ROOT = Path(__file__).parents[1]
-sys.path.insert(0, str(ROOT))
+NOTEBOOK = json.loads((ROOT / "fabric_file_loader.ipynb").read_text(encoding="utf-8"))
+CODE = ["".join(c["source"]) for c in NOTEBOOK["cells"] if c["cell_type"] == "code"]
+INSTALL, SETTINGS, *DEFINITIONS, RUN = CODE
+LOG_TABLE = "file_load_log"
 
-import build_notebook
-from file_loader import LOG_TABLE, clean_name, load_folder
+
+def start_notebook(files_dir, tables_dir):
+    """Run all definition cells with local folders in place of the Fabric settings."""
+    scope = {"files_dir": str(files_dir), "tables_dir": str(tables_dir), "storage_options": None}
+    for cell in DEFINITIONS:
+        exec(cell, scope)
+    return scope
 
 
 @pytest.fixture
@@ -20,7 +28,7 @@ def folders(tmp_path):
 
 
 def load(folders):
-    return {row["file_name"]: row for row in load_folder(*folders)}
+    return {row["file_name"]: row for row in start_notebook(*folders)["load_all"]()}
 
 
 def table(folders, name):
@@ -139,7 +147,7 @@ def test_excel_types(folders):
     )
     df.to_excel(folders[0] / "a.xlsx", index=False)
     row = load(folders)["a.xlsx"]
-    assert row["status"] == "loaded", row["message"]
+    assert row["status"] == "loaded", row
     result = table(folders, "a")
     assert result.schema.field("day").type.tz == "UTC"
     assert result.column("day").to_pylist()[0].isoformat() == "2026-01-31T00:00:00+00:00"
@@ -153,26 +161,26 @@ def test_reserved_and_unsupported_files_fail(folders):
     write(folders, "notes.txt", "hello")
     write(folders, "~$open.xlsx", "Excel lock file")
     rows = load(folders)
-    assert "reserved" in rows[f"{LOG_TABLE}.csv"]["message"]
-    assert "Unsupported" in rows["notes.txt"]["message"]
+    assert "not permitted" in rows[f"{LOG_TABLE}.csv"]["message"]
+    assert "not supported" in rows["notes.txt"]["message"]
     assert "~$open.xlsx" not in rows
 
 
-def test_name_without_letters_or_digits_fails():
-    with pytest.raises(ValueError):
-        clean_name("---")
+def test_name_without_letters_or_digits_fails(folders):
+    write(folders, "---.csv", "id\n1\n")
+    write(folders, "a.csv", "%,id\n1,2\n")
+    assert {row["status"] for row in load(folders).values()} == {"failed"}
 
 
-def test_sample_data(tmp_path):
-    rows = load_folder(ROOT / "sample_data", tmp_path)
-    assert {row["file_name"]: row["status"] for row in rows} == {
+def test_last_cell_loads_the_sample_data_and_reports_bad_files(tmp_path, capsys):
+    scope = start_notebook(ROOT / "sample_data", tmp_path)
+    with pytest.raises(RuntimeError, match="broken.xlsx, stores.csv, stores.xlsx"):
+        exec(RUN, scope)
+    assert {row["file_name"]: row["status"] for row in scope["log"]} == {
         "broken.xlsx": "failed",
         "customers.csv": "loaded",
         "products.xlsx": "loaded",
         "stores.csv": "failed",
         "stores.xlsx": "failed",
     }
-
-
-def test_notebook_matches_the_code():
-    assert build_notebook.NOTEBOOK.read_text(encoding="utf-8") == build_notebook.build()
+    assert "loaded   customers.csv" in capsys.readouterr().out

@@ -1,6 +1,6 @@
 # fabric-file-loader
 
-Drop a CSV or Excel file into a folder and get a Delta table. It is built for a Microsoft Fabric Lakehouse, and the same code runs on a laptop.
+Drop a CSV or Excel file into a folder and get a Delta table. It is built for a Microsoft Fabric Lakehouse, and you can test the same code on a laptop.
 
 > Tested locally. Not yet run in Fabric by the author. If you try it there, please open an issue with the result.
 
@@ -16,30 +16,6 @@ Small files, such as price lists, mappings and budgets, often arrive by hand. A 
 4. One bad file does not stop the other files.
 5. If two files would create the same table, both fail with a clear message. Nothing is overwritten.
 
-## Try it on your laptop
-
-You need Python 3.11 or later.
-
-```bash
-git clone https://github.com/mcjwochna/fabric-file-loader
-cd fabric-file-loader
-pip install -r requirements.txt
-python file_loader.py sample_data output
-```
-
-The sample folder contains three bad files on purpose:
-
-```text
-STATUS    ROWS  FILE             DETAILS
-failed          broken.xlsx      BadZipFile: File is not a zip file
-loaded       3  customers.csv    table: customers
-loaded       3  products.xlsx    table: products
-failed          stores.csv       ValueError: Same table name for: stores.csv, stores.xlsx. Rename one file.
-failed          stores.xlsx      ValueError: Same table name for: stores.csv, stores.xlsx. Rename one file.
-```
-
-Run the last command again. `customers.csv` and `products.xlsx` are now `skipped`. The command returns exit code 1 when a file fails.
-
 ## Try it in Fabric
 
 1. Create a Lakehouse with schemas in a Fabric workspace. A trial capacity is enough.
@@ -48,9 +24,50 @@ Run the last command again. `customers.csv` and `products.xlsx` are now `skipped
 4. Open the notebook, select **Python** as the language (not PySpark) and attach the Lakehouse as the default.
 5. Run all cells.
 
-The output is the same as on the laptop. The last cell then stops with `Files not loaded: ...`, because the sample folder contains bad files. The good tables are already saved at that point. The error makes a scheduled run show as failed.
+The sample folder contains three bad files on purpose:
+
+```text
+failed   broken.xlsx      BadZipFile: File is not a zip file
+loaded   customers.csv
+loaded   products.xlsx
+failed   stores.csv       ValueError: These files have the same table name: stores.csv, stores.xlsx. Rename one file.
+failed   stores.xlsx      ValueError: These files have the same table name: stores.csv, stores.xlsx. Rename one file.
+```
+
+The last cell then stops with an error that lists the bad files. The good tables are already saved at that point. Run the last cell again, and `customers.csv` and `products.xlsx` are `skipped`.
 
 I compared these steps with the Microsoft documentation on 27 December 2026.
+
+## Try it on your laptop
+
+You need Python 3.11 or later.
+
+```bash
+git clone https://github.com/mcjwochna/fabric-file-loader
+cd fabric-file-loader
+pip install -r requirements.txt pytest
+python -m pytest
+```
+
+The tests run the cells of the notebook on local folders. To run the notebook itself in Jupyter, replace the code in the settings cell with:
+
+```python
+files_dir = "sample_data"
+tables_dir = "output"
+storage_options = None
+```
+
+## How the notebook is built
+
+| Section | Purpose |
+|---|---|
+| 1. Settings | The folders and the access to OneLake |
+| 2. Names | Clean table names and stop name conflicts |
+| 3. Read a file | One small function for each file type |
+| 4. Prepare the data | Clean column names and set types that Delta accepts |
+| 5. Read and write | Delta tables and the log |
+| 6. Load the files | Skip, load or log an error for each file |
+| 7. Run | Load all files and show the result |
 
 ## How it treats your data
 
@@ -79,15 +96,6 @@ I compared these steps with the Microsoft documentation on 27 December 2026.
 - Do not run two loads on the same folder at the same time.
 
 Possible next steps: append mode, more sheets, subfolders, a report of deleted files, notifications.
-
-## Tests
-
-```bash
-pip install pytest
-python -m pytest
-```
-
-The code is in `file_loader.py`. After a change, run `python build_notebook.py` to update the notebook. A test checks that the two match.
 
 ## License
 
