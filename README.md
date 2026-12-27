@@ -1,0 +1,94 @@
+# fabric-file-loader
+
+Drop a CSV or Excel file into a folder and get a Delta table. It is built for a Microsoft Fabric Lakehouse, and the same code runs on a laptop.
+
+> Tested locally. Not yet run in Fabric by the author. If you try it there, please open an issue with the result.
+
+## The problem
+
+Small files, such as price lists, mappings and budgets, often arrive by hand. A separate pipeline for each file is too much work. Manual uploads leave no record of what was loaded and when.
+
+## What it does
+
+1. One file becomes one table. `Order Items.csv` becomes `order_items`.
+2. A file that did not change is skipped. The loader compares SHA-256 checksums.
+3. Every result goes to the `file_load_log` table: loaded, skipped or failed, with the reason.
+4. One bad file does not stop the other files.
+5. If two files would create the same table, both fail with a clear message. Nothing is overwritten.
+
+## Try it on your laptop
+
+You need Python 3.11 or later.
+
+```bash
+git clone https://github.com/mcjwochna/fabric-file-loader
+cd fabric-file-loader
+pip install -r requirements.txt
+python file_loader.py sample_data output
+```
+
+The sample folder contains three bad files on purpose:
+
+```text
+STATUS    ROWS  FILE             DETAILS
+failed          broken.xlsx      BadZipFile: File is not a zip file
+loaded       3  customers.csv    table: customers
+loaded       3  products.xlsx    table: products
+failed          stores.csv       ValueError: Same table name for: stores.csv, stores.xlsx. Rename one file.
+failed          stores.xlsx      ValueError: Same table name for: stores.csv, stores.xlsx. Rename one file.
+```
+
+Run the last command again. `customers.csv` and `products.xlsx` are now `skipped`. The command returns exit code 1 when a file fails.
+
+## Try it in Fabric
+
+1. Create a Lakehouse with schemas in a Fabric workspace. A trial capacity is enough.
+2. Create the folder `Files/inbox` and upload the files from `sample_data`. You can also copy them with OneLake file explorer.
+3. Import `fabric_file_loader.ipynb` into the workspace.
+4. Open the notebook, select **Python** as the language (not PySpark) and attach the Lakehouse as the default.
+5. Run all cells.
+
+The output is the same as on the laptop. The last cell then stops with `Files not loaded: ...`, because the sample folder contains bad files. The good tables are already saved at that point. The error makes a scheduled run show as failed.
+
+I compared these steps with the Microsoft documentation on 27 December 2026.
+
+## How it treats your data
+
+- **Names:** table and column names become lower-case letters, digits and underscores.
+- **Codes:** a CSV column with values such as `00123` stays text, so the zeros stay.
+- **Dates:** Excel dates are saved as UTC timestamps. Dates in CSV files stay text.
+- **Mixed columns:** an Excel column with numbers and text becomes text.
+- **Empty files:** a file with no data rows fails, and the old table stays.
+
+## When to use it
+
+- Small reference files that people maintain by hand.
+- A full replacement of the table on each change is acceptable.
+
+## When not to use it
+
+- Large files. Each file must fit in memory.
+- Data that you must append or merge.
+- Files with a fixed contract. The loader accepts new and missing columns without a warning.
+
+## Limits
+
+- It reads `.csv` (UTF-8) and `.xlsx`, and only the first sheet of a workbook.
+- It does not read subfolders.
+- If you delete or rename a file, its old table stays.
+- Do not run two loads on the same folder at the same time.
+
+Possible next steps: append mode, more sheets, subfolders, a report of deleted files, notifications.
+
+## Tests
+
+```bash
+pip install pytest
+python -m pytest
+```
+
+The code is in `file_loader.py`. After a change, run `python build_notebook.py` to update the notebook. A test checks that the two match.
+
+## License
+
+[MIT](LICENSE)
