@@ -18,7 +18,7 @@ Small files, such as price lists, mappings and budgets, often arrive by hand. A 
 
 ## Try it in Fabric
 
-1. Create a Lakehouse with schemas in a Fabric workspace. A trial capacity is enough.
+1. Create an empty Lakehouse with schemas in a Fabric workspace. A trial capacity is enough.
 2. Create the folder `Files/inbox` and upload the files from `sample_data`. You can also copy them with OneLake file explorer.
 3. Import `fabric_file_loader.ipynb` into the workspace.
 4. Open the notebook, select **Python** as the language (not PySpark) and attach the Lakehouse as the default.
@@ -90,6 +90,7 @@ storage_options = None
 
 ## Limits
 
+- **The loader replaces a table that has the same name as a file, even if the loader did not create that table.** Use a separate Lakehouse for it.
 - It reads `.csv` (UTF-8) and `.xlsx`, and only the first sheet of a workbook.
 - It does not read subfolders.
 - If you delete or rename a file, its old table stays.
