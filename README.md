@@ -44,6 +44,21 @@ I ran the notebook in Fabric on 28 December 2026:
 | 2 | The same files | 2 skipped, 3 failed |
 | 3 | One changed file, one new file, one unchanged file, no bad files | 2 loaded, 1 skipped, the run completed without an error |
 
+### Larger files
+
+On the same day I tested the loader with larger synthetic files, in a Python notebook with 2 vCores. I added one cell to record time and memory. The times are from single runs:
+
+| File | Rows | Size | Load | Next run, no change |
+|---|---|---|---|---|
+| CSV | 1,000,000 | 43 MB | 5.2 s | skipped in 0.4 s |
+| CSV | 200,000 | 8 MB | 1.6 s | skipped in 0.2 s |
+| Excel | 100,000 | 3 MB | 6.2 s | skipped in 0.2 s |
+
+- A damaged Excel file in the same folder failed, and the other three files loaded.
+- After I added one row to the largest file, only that file loaded again.
+- Row counts, totals, codes with leading zeros and Polish characters matched the source files.
+- The notebook used about 1 GB of memory at most.
+
 ## Try it on your laptop
 
 You need Python 3.11 or later.
