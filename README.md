@@ -2,7 +2,7 @@
 
 Drop a CSV or Excel file into a folder and get a Delta table. It is built for a Microsoft Fabric Lakehouse, and you can test the same code on a laptop.
 
-> Tested locally. Not yet run in Fabric by the author. If you try it there, please open an issue with the result.
+> Tested locally with 17 automated tests, and in Microsoft Fabric (trial capacity) on 28 December 2026.
 
 ## The problem
 
@@ -36,7 +36,13 @@ failed   stores.xlsx      ValueError: These files have the same table name: stor
 
 The last cell then stops with an error that lists the bad files. The good tables are already saved at that point. Run the last cell again, and `customers.csv` and `products.xlsx` are `skipped`.
 
-I compared these steps with the Microsoft documentation on 27 December 2026.
+I ran the notebook in Fabric on 28 December 2026:
+
+| Run | Files | Result |
+|---|---|---|
+| 1 | The sample folder | 2 loaded, 3 failed as shown above |
+| 2 | The same files | 2 skipped, 3 failed |
+| 3 | One changed file, one new file, one unchanged file, no bad files | 2 loaded, 1 skipped, the run completed without an error |
 
 ## Try it on your laptop
 
