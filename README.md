@@ -16,6 +16,10 @@ Small files, such as price lists, mappings and budgets, often arrive by hand. A 
 4. One bad file does not stop the other files.
 5. If two files would create the same table, both fail with a clear message. Nothing is overwritten.
 
+![The load log: two files loaded, three failed](docs/load-log.jpeg)
+
+*The log after the first run with the sample folder. Illustration, example data.*
+
 ## Try it in Fabric
 
 1. Create an empty Lakehouse with schemas in a Fabric workspace. A trial capacity is enough.
